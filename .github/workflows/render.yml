@@ -1,0 +1,33 @@
+name: Render social slides
+on:
+  push:
+    paths:
+      - 'designs/**.svg'
+      - '.github/workflows/render.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: render-social-assets
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y librsvg2-bin fonts-dejavu-core
+      - name: Render PNG files
+        run: |
+          mkdir -p rendered
+          if [ -d designs ]; then
+            while IFS= read -r -d '' f; do
+              target="rendered/${f#designs/}"
+              target="${target%.svg}.png"
+              mkdir -p "$(dirname "$target")"
+              rsvg-convert -w 1080 -h 1350 "$f" -o "$target"
+            done < <(find designs -name '*.svg' -print0)
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add rendered
+          if ! git diff --cached --quiet; then git commit -m 'Render social carousel images'; git push; fi
